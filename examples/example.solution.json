@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "demo-0001",
+  "name": "示例户型 · 全屋智能方案",
+  "version": 1,
+  "priceVersion": "DEMO-2026.11-v1",
+  "official": true,
+  "demand": {
+    "captureMode": "guided",
+    "tpl": "三室两厅一卫",
+    "area": 110,
+    "stage": "rough",
+    "budget": "medium",
+    "eco": "demo-ecosystem",
+    "family": ["两人常住", "老人偶尔来住"],
+    "focus": ["起夜", "离家"],
+    "scenes": ["归家模式", "起夜模式"],
+    "skipped": ["budget"]
+  },
+  "rooms": [
+    { "id": "r1", "name": "玄关", "type": "entry", "area": 5 },
+    { "id": "r2", "name": "客餐厅", "type": "living", "area": 32 },
+    { "id": "r3", "name": "主卧", "type": "bedroom", "area": 18 }
+  ],
+  "devices": [
+    { "sku": "DEMO-GW", "room": "全屋", "qty": 1 },
+    { "sku": "DEMO-SW1", "room": "玄关", "qty": 1 },
+    { "sku": "DEMO-SENSOR", "room": "客餐厅", "qty": 2 },
+    { "sku": "DEMO-NIGHTLIGHT", "room": "主卧", "qty": 1 }
+  ],
+  "quote": {
+    "service": "onsite",
+    "rate": 0,
+    "adjust": 0
+  }
+}
