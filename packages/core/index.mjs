@@ -9,6 +9,8 @@
  *   设计 3D:    extractDesign / buildDesign / renderFloorplanSVG / renderDesignPage
  *   漫游 3D:    renderWebGLPage
  *   L1 观察卡:  buildObservation / renderObservationPage
+ *   自助引导:    buildGuide / collectDemand / describeDemand / makeIntakeToken /
+ *               validateIntakeToken / planFingerprint / renderGuidePage
  *
  * 隐私：本包不含真实图纸 / 单价 / 客户数据；DWG 转换（GPL）不在本包内，
  *       DXF 解析与全部业务规则为零依赖 JS。
@@ -19,11 +21,13 @@ export * from './lib/parse-real.mjs';
 export * from './lib/design-3d.mjs';
 export * from './lib/design-3d-webgl.mjs';
 export * from './lib/observation.mjs';
+export * from './lib/guide.mjs';
 
 // 自检：node index.mjs —— 不依赖任何外部文件
 import { parsePlan } from './lib/parse-dxf.mjs';
 import { estimate, buildSolution, diagnose, quoteExact, PRICE } from './lib/core.mjs';
 import { buildObservation, renderObservationPage } from './lib/observation.mjs';
+import { buildGuide, collectDemand, makeIntakeToken, validateIntakeToken, renderGuidePage } from './lib/guide.mjs';
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split(/[\\/]/).pop())) {
   let pass = 0, fail = 0;
@@ -43,6 +47,17 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split(/[\\/]/).p
   ck('L1 观察不披露报价', !JSON.stringify(obs).match(/¥\s*\d|DEMO-[A-Z]|packageTotal|score\s*[:：]/));
   ck('L1 问题 ≤5', obs.questions.length <= 5);
   ck('L1 客户页自包含', renderObservationPage(obs).includes('<!doctype html>'));
+  const guide = buildGuide(plan, {});
+  ck('引导页字段 7 项', guide.fields.length === 7);
+  const dem = collectDemand({ stage: 'finished', family: 'elderly', focus: 'security', tier: 'economy', noCurtain: 'true', budget: '15000' });
+  ck('引导映射家庭/关注', dem.family === 'elderly' && dem.focus === 'security' && dem.noCurtain === true);
+  ck('引导映射预算', dem.budget === 15000);
+  const tokYes = makeIntakeToken({ demand: dem, confirmed: true, fingerprint: guide.fingerprint });
+  const tokNo = makeIntakeToken({ demand: dem, confirmed: false });
+  ck('凭据未确认被拒（I8）', validateIntakeToken(tokNo).ok === false && validateIntakeToken(tokYes).ok === true);
+  const page = renderGuidePage(guide);
+  ck('引导页自包含', page.includes('<!doctype html>') && page.includes('guideData'));
+  ck('引导页不披露清单/价格/评分', !page.match(/¥\s*\d|DEMO-[A-Z]|packageTotal|score\s*[:：]/));
   console.log(`内核自检 ${pass}/${pass + fail}`);
   process.exit(fail ? 1 : 0);
 }

@@ -13,6 +13,8 @@
 | 文件 | 用途 |
 |---|---|
 | `example.solution.json` | Solution 结构示例（最小可复算） |
+| `observe-card.mjs` | DXF → L1 观察卡客户页（确认门前，不披露清单/价格/评分） |
+| `guide-flow.mjs` | DXF → 客户自助引导对话页 + 确认门凭据校验演示（未确认凭据被拒） |
 
 ## 待补
 

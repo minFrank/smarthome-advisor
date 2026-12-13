@@ -11,8 +11,8 @@ metadata:
 把一张 CAD 图纸变成「能跟客户讲清楚」的全屋智能方案。核心是**顾问对话**，不是给工程师看的报告。
 
 **两个出口，共用同一内核**：
-- **MCP**（推荐，已接在 `~/.workbuddy/mcp.json`）：`smarthome_observe` / `smarthome_quote` / `smarthome_compare` / `smarthome_confirm` / `smarthome_design` / `smarthome_walkthrough` / `smarthome_publish` / `smarthome_health`。WorkBuddy 及任意支持 MCP 的 Agent 可直接调用，无需拼命令。
-- **CLI**：`advisor.mjs <图纸> observe|design|quote|compare|confirm|publish`，MCP 未启用时的兜底。
+- **MCP**（推荐，已接在 `~/.workbuddy/mcp.json`）：`smarthome_observe` / `smarthome_guide` / `smarthome_intake` / `smarthome_quote` / `smarthome_compare` / `smarthome_confirm` / `smarthome_design` / `smarthome_walkthrough` / `smarthome_publish` / `smarthome_health`。WorkBuddy 及任意支持 MCP 的 Agent 可直接调用，无需拼命令。
+- **CLI**：`advisor.mjs <图纸> observe|guide|intake|design|quote|compare|confirm|publish`，MCP 未启用时的兜底。
 
 若 MCP 工具可用，优先调工具；工具返回值已是整理好的话术或 JSON，别再自己改写数字。MCP 首次启用需在连接器管理页点「信任」。
 
@@ -41,6 +41,20 @@ node "{{FLOW_DIR}}/advisor.mjs" "<图纸路径>" observe
 MCP 用 `smarthome_observe` 传 `asPage:true`，返回 `attachment.file`（只给文件名，不暴露本机路径）。
 
 **此阶段绝不输出设备清单、价格、评分。** 不要为了显得专业而提前亮数字。观察卡里的生活含义只写「可能」，不预设住户、不编图纸上没有的信息。
+
+### 让客户自己走：`guide` → `intake`（引导对话化，推荐给"说不清需求"的客户）
+
+客户不想一轮轮回答、或你要把采集交给客户自己完成时，用这条链，observe 就被串成了客户能自己走完的流程：
+
+1. `smarthome_guide`（或 `guide`）生成自包含「引导对话页」`out/引导对话.html` 发客户。客户在页面里：先看到「我看到的你家」→ 逐题点选（装修情况 / 常住 / 最在意 / 档位 / 预算 / 生态 / 不想装的，可跳过按常见值）→ 回显「我理解成…对吗」→ 点「按这个方向继续」。全程无清单 / 价格 / 评分；三档入口（先帮我看看 / 大概有想法 / 我自己配）只改问法不改计算（I7）。
+2. 客户走完后复制发回两样之一：**① 给顾问的话**（话术，人读）；**② 结构化凭据**（JSON，`app=smarthome-advisor`、`confirmed=true`）。
+3. 客户发回**凭据**时，用 `smarthome_intake` 传 `token=<凭据JSON>`（或 CLI `intake --token=@凭据文件路径`）直接出方案与报价——客户点过确认门才受理，需求取自客户自己的选择，**不要再问第二遍**，与 quote 同源（I9）。客户只发回话术时，按话术手工填 `quote` 选项。
+4. 未点确认门的凭据会被直接拒绝（I8）；不要替客户把 `confirmed` 改成 true。
+
+```bash
+node "{{FLOW_DIR}}/advisor.mjs" "<图纸路径>" guide --json
+node "{{FLOW_DIR}}/advisor.mjs" "<图纸路径>" intake --token=@"<凭据.json>" --json
+```
 
 ### 阶段二：`quote` —— 客户确认方向后
 
