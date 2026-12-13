@@ -4,14 +4,17 @@
  *
  * 解决什么：
  *   旧版 ~/.workbuddy/skills/.../SKILL.md 与 ~/.workbuddy/mcp.json 里写死了
- *   D:/work/smarthome-advisor/private/demo-flow 这台机器的绝对路径。换机器 / 改目录
- *   就断。本脚本从「仓库位置」自动探测 demo-flow，把占位符模板渲染成实际 Skill，
- *   并生成/校验 mcp.json——换环境后重跑一次即可恢复，不再手改路径。
+ *   某台机器的绝对路径，换机器 / 改目录就断。本脚本从「脚本所在位置」自动探测
+ *   内核入口，把占位符模板渲染成实际 Skill，并生成/校验 mcp.json——换环境后
+ *   重跑一次即可恢复，不再手改路径。
+ *
+ * 两种内核位置（都自动探测，无需配置）：
+ *   - 开发仓库：<repo> 下的私有隔离区（含真实图纸 / GPL 依赖，绝不入库）
+ *   - 干净分发包：<repo>/flow（由 scripts/build-dist.mjs 生成，纯代码无客户数据）
  *
  * 设计约束：
  *   - 零依赖（只用 node 内置模块）。
- *   - 业务内核仍在 private/（被 .gitignore 排除，含真实图纸/GPL 依赖，绝不入库）。
- *     本脚本与 SKILL 模板只含「怎么找到内核」的指令，不含真实数据、不含内核代码。
+ *   - 本脚本与 SKILL 模板只含「怎么找到内核」的指令，不含真实数据、不含内核代码。
  *   - 默认只在本机 ~/.workbuddy/ 下写 Skill 文档与 mcp 配置，不碰仓库源码。
  *
  * 用法：
@@ -47,10 +50,11 @@ const NO_MCP = argv.includes('--no-mcp');
 const fail = (m) => { console.error('✗ ' + m); process.exit(1); };
 const toPosix = (p) => p.split(path.sep).join('/');
 
-// 探测内核目录：优先手动指定，其次仓库内 private/demo-flow。
+// 探测内核目录：手动指定 > 干净分发包 flow/ > 开发仓库隔离区。
 function locateFlow() {
   const candidates = [
     FLOW_OVERRIDE,
+    path.join(REPO, 'flow'),
     path.join(REPO, 'private', 'demo-flow'),
   ].filter(Boolean).map((p) => path.resolve(p));
   for (const dir of candidates) {
@@ -58,8 +62,8 @@ function locateFlow() {
       return dir;
     }
   }
-  fail('找不到 demo-flow 内核（需要 mcp-server.mjs + advisor.mjs）。用 --flow=<目录> 指定实际位置。\n'
-    + '  提示：内核在 private/ 隔离区，被 .gitignore 排除，clone 公开仓库后不会自带——需从原始交付目录取回。');
+  fail('找不到内核入口（需要 mcp-server.mjs + advisor.mjs）。用 --flow=<目录> 指定实际位置。\n'
+    + '  提示：开发仓库的内核在 private/ 隔离区（不入库）；干净分发包的内核在 flow/。');
 }
 
 function renderSkill(flowDir) {
@@ -98,7 +102,7 @@ function doUninstall() {
       console.log('✓ 从 mcp.json 移除 ' + SERVER_KEY + '（其它 server 未动）');
     }
   }
-  console.log('已卸载接线；private/ 内核与 out/ 产物未改动。');
+  console.log('已卸载接线；内核与产物文件未改动。');
   process.exit(0);
 }
 

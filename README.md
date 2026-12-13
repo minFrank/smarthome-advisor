@@ -79,16 +79,32 @@ smarthome-advisor/
 │   │   └── 02-wechat-articles.md    # 公众号同类文章
 │   ├── product/  architecture/  design/  decisions/   # 设计文档迁入位
 │   └── README.md
-├── prototype/               # 原型迁入位（脱敏后）
-├── packages/                # Monorepo 预留，阶段②开工
-│   └── core data schema cli mcp api web
-├── examples/                # 脱敏示例 Solution / 价目表
-├── scripts/  assets/
-└── private/                 # ⛔ 不纳入版本控制：现有产物原样归档
-    ├── design-archive/      # 8 份 HTML
+├── prototype/               # 脱敏原型迁入位
+├── packages/core/           # ✅ 已落地：零依赖纯函数内核（13 项自检）
+├── examples/                # 脱敏示例 Solution / 价目表 / 引导流程
+├── scripts/
+│   ├── link-workbuddy.mjs           # WorkBuddy 接线器（Skill + MCP，路径自动探测）
+│   ├── build-dist.mjs               # 干净分发骨架构建器（build-dist 产物在 dist/，不入库）
+│   ├── smarthome-advisor.SKILL.template.md
+│   └── scan-secrets.mjs             # 公开区敏感词扫描
+├── dist/                    # ⛔ 不入库：构建生成的可直接外发骨架（32 文件 / 905 KB）
+└── private/                 # ⛔ 不纳入版本控制：真实资料隔离区
+    ├── design-archive/      # 8 份 HTML（已含 12-08 最新版）
     ├── inputs/              # 2 份 PDF（真实报价单、客户沟通稿）
-    └── screenshots/         # 手机 / 户型 / 3D 三批截图
+    └── demo-flow/           # 开发内核入口 + 真实图纸缓存 + 运行产物
 ```
+
+## 第一版 Skill 分发
+
+```bash
+node scripts/build-dist.mjs          # 生成 dist/（纯代码 + 公开内核，无客户数据 / 无 GPL 依赖）
+# 把 dist/ 整个目录发给对方，对方执行：
+node scripts/link-workbuddy.mjs      # 自动写好 Skill 与 MCP，路径按本机探测
+node scripts/link-workbuddy.mjs --check
+```
+
+分发包只支持 DXF；DWG 转换依赖 GPLv3 的 libredwg WASM，由使用者自行评估并安装。
+报价默认 DEMO 示例价，真实采购价由销售填报后注入。
 
 完整的分区理由、命名约定与迁入规则见 [`docs/00-repository-plan.md`](docs/00-repository-plan.md)。
 
