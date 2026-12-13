@@ -12,6 +12,71 @@
 
 详见 [`docs/01-open-source-checklist.md`](docs/01-open-source-checklist.md)。
 
+## [0.2.0] - 2026-12-13 · 可分发内核 + 客户自助引导 + 确认门系统强制
+
+> 本版为**可发放给他人安装使用的第一版**（`0.x` 仍表示尚未公开发布完整应用）。涉及 5 个提交：`209177e` → `22ae463` → `182d975` → `c9303a8` → `d302e6c`。
+
+### 本次重点：确认门 I8 从「Agent 自觉遵守」升级为「系统强制」
+
+**问题来源**：对 Agent 行为层做了一次专项测试（MCP 协议直调 7 工具 + 三轮独立 Agent 盲测）。结论是**没有「无脑提前报价」**——冷启动和催价压力都被 SKILL 文案挡住；但发现一个**合法后门**：
+
+- `quote` / `compare` / `publish` 工具层零确认校验，一旦被调就直接返回价格；
+- SKILL 里「出个报价」既是确认门内的点头短语、又是阶段二 `quote` 的触发词，规则自相冲突；
+- 盲测场景「客户只发回人读话术、没发 JSON 凭据，说『就按这个方向继续，出个方案报价』」中，Agent **直接手工映射参数调 `quote` 出了价**，依据正是 SKILL 自己写的「客户只发回话术时，按话术手工填 `quote` 选项」。
+
+也就是说，I8 当时靠模型听话，不靠机制拦。本版按「先堵 SKILL 文案（B）、再改代码硬校验（A）」的顺序把这条路物理关闭。
+
+**B · 文案层**（提交 `d302e6c`，`scripts/smarthome-advisor.SKILL.template.md`）
+- 新增**「出价铁律」**置于两阶段流程之前、标为最高优先级并覆盖全文所有触发词：四个会出价或发报价的出口必须传客户凭据，客户催价、说「直接出报价」「按这个配」都不改变。
+- 删除「客户只发回话术时按话术手工填 `quote` 选项」后门，改为「话术不能代替凭据，请客户回引导页点确认并复制凭据」；补充「不要替客户把 `confirmed` 改成 true，也不要自己伪造凭据」。
+- `description`、阶段二前提、`publish` 段、观察卡提示口径统一；`--token` 写入选项表并标为必填。
+
+**A · 代码层**（隔离区，按约定不入库；已装机生效并重建分发包）
+- `advisor.mjs`：把 `intake` 的凭据校验抽成 `PAID_MODES = [intake, quote, compare, confirm, publish]` 五个出口共用 `validateIntakeToken`，无凭据 / 凭据未确认一律直接拒绝并给出中文原因。
+- `mcp-server.mjs`：`quote` / `compare` / `confirm` / `publish` 的 `inputSchema` 将 `token` 列为 `required`，描述写明系统强制确认门；清掉 `intake` 描述里「改用 quote 手工填参数」的过时旁路，同步 `observe` 的 hint 与 `initialize` 的 `instructions`（新增「出价铁律·系统强制」段）。
+
+> ⚠️ **破坏性变更**：旧版 `quote` / `compare` / `confirm` / `publish` 无需凭据即可调用，现在**必须**携带客户在引导页点「按这个方向继续」后复制的凭据（`confirmed=true`）。迁移方式：先 `smarthome_guide`（或 `guide`）把引导页发给客户 → 客户发回凭据 → `smarthome_intake` 接住，或在上述四出口直接传 `token`。
+
+**验证**：CLI 四出口无凭据 / 未确认凭据全部拒绝、有效凭据全部通过；MCP 四出口无 `token` 全部 `isError` 且中文原因可见、有 `token` 全部 `ok`；**盲测复测同一场景**——加固前 Agent 直接调 `quote` 出价，加固后改为先 `guide` 并明确拒绝无凭据出价。复测还揪出并修掉 `intake` 描述里一处残留过时文案。
+
+### 新增
+
+- **可分发零依赖内核包** `packages/core/`（`22ae463`）：把业务逻辑从 DOM / CLI 抽成纯函数内核，Solution JSON 为唯一真相；含 DXF 房间级解析、规则配单、报价与齐全度诊断、逐房间 3D 灯光设计与漫游页、L1 观察卡客户页、内联 Three.js（MIT，保留 SPDX）。`node index.mjs` 可跑 13 项自检。
+- **客户自助引导对话页**（`182d975`，`packages/core/lib/guide.mjs`）：纯函数 `buildGuide` / `collectDemand` / `makeIntakeToken` / `validateIntakeToken` / `renderGuidePage` + 自包含客户页。客户自己走完「选三档聊法 → 我看到的你家 → 图纸确认题 → 7 个生活需求题 → 回显『我理解成…对吗』→ 点『按这个方向继续』→ 产出话术与结构化凭据」。三档只改问法不改计算（I7）；确认门前无清单 / 价格 / 评分（I8）；`intake` 与 `quote` 同一计算链（I9）。
+- **新出口**：advisor 增 `guide` / `intake` 模式，MCP 增 `smarthome_guide` / `smarthome_intake`（共 10 工具）；公开示例 `examples/guide-flow.mjs`。
+- **WorkBuddy 接线器**（`209177e`，`scripts/link-workbuddy.mjs`）+ Skill 模板：从仓库位置自动探测内核、渲染 `{{FLOW_DIR}}` 占位符、幂等生成 `~/.workbuddy/mcp.json`，解决换机器路径写死问题。
+- **干净分发骨架**（`c9303a8`，`scripts/build-dist.mjs`）：零依赖构建出自包含 `dist/`（32 文件 / 约 965 KB），只含公开内核 + 纯代码入口壳 + 接线器 + Skill 模板 + 示例 + Apache-2.0 LICENSE；**不含**隔离区真实图纸 / 销售 PDF / GPL WASM / `node_modules`。构建时改写薄转发路径并强制敏感扫描。`dist/` 被 `.gitignore` 排除，不入库避免双份内核漂移。
+
+### 修复
+
+- `advisor.mjs` 选项解析原按所有 `=` 切分，凭据 JSON 含 `=` 会被截断 → 改为只在首个 `=` 切分。
+- MCP `callAdvisor` 原本吞掉 stderr，凭据被拒只报 "Command failed" → 改为透出中文拒绝原因。
+- health 检查 Three.js 用旧路径，恒报「未安装」→ 改为开发仓库 / 分发包两种层级都认。
+- 引导页初版两个真 bug：`\n` 在生成页单引号字符串里变成真实换行导致内联 JS 语法错；初始 phase 写成 `intro` 跳过三档入口。
+- 3D 页 `innerHTML` 注入面补 `escHTML()`，来自图纸的文字全部转义。
+
+### 清理与收敛
+
+- 工作区根目录 8 份重复设计 HTML：6 份哈希相同、2 份（PRD、架构方案）工作区为较新版本 → **先同步新版进 `private/design-archive/`、校验 8/8 一致后才删副本**，归档成为唯一真相。
+- 删除隔离区内核迁移备份、过时 MIT 许可证备份、35 张含真实成交价 / 型号名的阶段①验证截图、临时测试文件（约 31 MB → 25 MB）；`private/README.md` 与顶层 `README.md` 目录结构同步。
+
+### 分发与部署
+
+- 接线器探测顺序改为 `--flow` > `<repo>/flow`（分发包）> 私有隔离区（开发仓库），去掉写死路径；安装提示统一为「内核目录」。
+- 接收方模拟验证：把 `dist/` 复制到仓库外用隔离 `USERPROFILE` 跑接线器（不污染本机安装），安装后 `--check` 双 ✓、内核 13/13、`observe`/`guide`/`quote`/`design3d` 全通、MCP 10 工具正常、3D 页内联 Three.js 生效。
+- 远端 `main` 已推送至 `d302e6c`；核对本地与远端 ref 一致、`private/` 跟踪数 0。
+
+### 回归基线
+
+内核自检 13/13、示例流程 12/12、真实图纸 15/15、MCP 10 工具、接线器双 ✓、敏感词扫描零命中；引导页用无头浏览器驱动走通全流程、零 JS 错误、零外链、零价格 / 评分、零客户图纸名。
+
+### 已知边界（本版未解决）
+
+- **报价仍是 DEMO 示例价**：真实采购价目表（销售填报）尚未提供，注入机制已就绪。对外不应说「能报价」。
+- **引导是点选式，不是自然语言对话**：客户能自己走完需求采集，但不能自由输入一句话。对外不应说「智能对话」。
+- **DWG 需接收方自行安装 GPLv3 转换器**（合规由对方评估）；分发包只支持 DXF。
+- Expert 集成形态、±10~20% 估算精度的真实成交数据验证仍未做；尚无真人客户使用反馈。
+
 ## [0.1.0] - 2026-11-29 · 开源仓库骨架
 
 ### 新增
