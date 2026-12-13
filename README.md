@@ -11,11 +11,12 @@
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
-| ① 高保真交互原型 | 单文件 HTML 原型，可点击走完全流程；内置 A1–A19 自检（19/19）、浏览器端到端 12/12 | ✅ 已完成，**尚未公开发布** |
-| ② 落到智能体 / Skill | TypeScript Monorepo、纯内核 `@smarthome/core`、Skill / MCP / OpenAPI / REST+CLI 四条集成 | ⏸ 等需求确认后开工 |
-| ③ WorkBuddy 联动调试 | 平台侧联调 | ⏸ 等阶段②反馈 |
+| ① 高保真交互原型 | 单文件 HTML 原型，A1–A19 自检 19/19、浏览器端到端 12/12 | ✅ 已完成，因含真实报价数据**尚未公开发布**（隔离在 `private/`） |
+| ② 落到智能体 / Skill | 零依赖 ESM 内核 `packages/core/`、Skill 模板、MCP server（10 工具）、CLI 出口 | ✅ 已落地（内核自检 13/13）；可分发骨架由 `scripts/build-dist.mjs` 生成 |
+| ③ WorkBuddy 联动调试 | `scripts/link-workbuddy.mjs` 接线器自动探测内核、渲染 Skill 与 `mcp.json` | ✅ 本机已接并实测；Expert 集成形态未做 |
 
-> ⚠️ **本仓库当前是「开源骨架 + 可公开文档」，不含可运行的应用代码。**
+> ⚠️ **公开区现状**：含可运行的零依赖内核（`packages/core/`）、接线器与 Skill 模板；**不含** flow 入口壳、真实图纸与 GPL 依赖。
+> 从 clone 得到可直接运行的完整工具，执行 `node scripts/build-dist.mjs` 生成 `dist/`（不入库），再用 `scripts/link-workbuddy.mjs` 接线。
 > 现有的 8 份 HTML 产物、2 份 PDF 输入资料与全部截图，原样归档在 `private/`（已被 `.gitignore` 排除，**不会出现在 clone 结果里**）。
 > 它们内含**真实报价单的型号、单价与客户资料**，按既定口径不得进入公开仓库。
 > 把这些产物迁入公开区之前，必须逐项完成 [`docs/01-open-source-checklist.md`](docs/01-open-source-checklist.md)，其中 5 项为 **P0 阻塞**。
@@ -60,7 +61,7 @@ private/design-archive/全屋智能-高保真交互原型-v1.html
 
 右上角「需求自检」可一键跑 A1–A19；场景页支持 2D 户型施工图与 3D 轴测立体视图切换、四方位旋转、上传自家图纸叠加、放大看全图。
 
-> 阶段②完成后，内核将以 `@smarthome/core` 发布，示例调用会写在这里。目前**不要**照着原型里的价格去采购——它是脱敏前的真实报价口径，仅供需求验证。
+> 内核已落在 `packages/core/`，可直接 `node packages/core/index.mjs` 跑 13 项自检；`examples/` 有脱敏示例。目前**不要**照着原型里的价格去采购——它是脱敏前的真实报价口径，仅供需求验证。
 
 ---
 

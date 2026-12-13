@@ -133,7 +133,7 @@ function build() {
   // 6. 精简 package.json：去掉 GPL 可选依赖，避免对方 npm i 时误装
   fs.writeFileSync(path.join(OUT, 'flow', 'package.json'), JSON.stringify({
     name: 'smarthome-advisor-dist-flow',
-    version: '1.0.0',
+    version: '0.2.1',
     private: true,
     type: 'module',
     description: '干净入口壳：只依赖同包的公开内核，处理 DXF 全流程。DWG 转换需用户自行安装可选 GPL 依赖。',
@@ -150,24 +150,36 @@ function build() {
   // 7. 分发包 README
   fs.writeFileSync(path.join(OUT, 'README.md'), `# 全屋智能顾问 · 第一版分发包
 
+> 版本 \`0.2.1\`（与仓库 CHANGELOG 一致）。发布演练与回归基线见仓库 CHANGELOG [0.2.1]。
+
 一套能在本机跑的「CAD 户型图 → 需求引导 → 方案 → 3D → 报价」工具，以 WorkBuddy Skill / MCP 形式接入。
 图纸只在本机处理，不联网、不上传、不进版本库。
 
 ## 三步接上 WorkBuddy
 
 \`\`\`bash
-node scripts/link-workbuddy.mjs          # 写入 Skill 与 MCP 注册
-node scripts/link-workbuddy.mjs --check  # 体检：两项都 ✓ 即可
+node scripts/link-workbuddy.mjs          # ① 写入 Skill 与 MCP 注册
+node scripts/link-workbuddy.mjs --check  # ② 体检：两项都 ✓ 即可
 \`\`\`
 
-重启 WorkBuddy 后，对话里直接说「帮我看看这张户型图」即可触发。
-也可不用 WorkBuddy，直接用 CLI：
+③ **在 WorkBuddy 里信任新 MCP**：重启 WorkBuddy → 打开连接器管理页 → 右上角自定义连接器入口 →
+对 \`smarthome-advisor\` 点「信任」，然后新开一个对话，说「帮我看看这张户型图」即可触发。
+**漏掉这一步**的话 Skill 能触发、但 10 个 MCP 工具不会出现，顾问会退回 CLI 兜底。
+
+也可不用 WorkBuddy，直接用 CLI（**按这个顺序**）：
 
 \`\`\`bash
-node flow/advisor.mjs <你的图纸.dxf> guide    # 生成客户自助引导页
-node flow/advisor.mjs <你的图纸.dxf> observe  # L1 观察卡
-node flow/advisor.mjs <你的图纸.dxf> quote    # 确认后出方案
+node flow/advisor.mjs <你的图纸.dxf> observe                     # 可选：L1 观察卡（之后仍必走 guide）
+node flow/advisor.mjs <你的图纸.dxf> guide                       # 生成客户自助引导页，发给客户
+# 客户在引导页点「按这个方向继续」，复制「结构化凭据」发回，存成 token.json
+node flow/advisor.mjs <你的图纸.dxf> intake --token=@token.json  # 接住需求，不重复问第二遍
+node flow/advisor.mjs <你的图纸.dxf> quote  --token=@token.json  # 出方案与报价
 \`\`\`
+
+> \`quote\` / \`compare\` / \`confirm\` / \`publish\` **都必须带 \`--token\`**，没有客户凭据会被直接拒绝
+> （确认门 I8，口头点头或话术不算）；\`observe\` / \`guide\` / \`design\` / \`design3d\` 不需要凭据。
+> 凭据也可以直接写 \`--token='{...}'\`，但用 \`@文件\` 更稳妥（凭据里可能含 = 或引号）。
+> 凭据绑定图纸指纹，换一张图纸要请客户重走引导页复制新凭据。
 
 ## 能做什么
 
@@ -219,7 +231,12 @@ function check() {
   if (miss.length) fail('分发包缺文件：' + miss.join(', '));
   const hits = scan(OUT);
   if (hits.length) fail('分发包里发现禁用内容：\n  ' + hits.join('\n  '));
-  console.log(`✓ 分发包校验通过：${OUT}（结构完整、敏感扫描零命中）`);
+  // 发布门禁说明不能随重建回退：缺了这两处，接收方照 README 走就会撞上确认门 / 连不上 MCP。
+  const rm = fs.readFileSync(path.join(OUT, 'README.md'), 'utf8');
+  for (const k of ['信任', '--token=', 'link-workbuddy.mjs --check']) {
+    if (!rm.includes(k)) fail(`分发包 README 缺少发布门禁说明：${k}`);
+  }
+  console.log(`✓ 分发包校验通过：${OUT}（结构完整、敏感扫描零命中、发布门禁说明齐全）`);
 }
 
 if (CHECK) check(); else build();

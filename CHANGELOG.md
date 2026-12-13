@@ -12,6 +12,21 @@
 
 详见 [`docs/01-open-source-checklist.md`](docs/01-open-source-checklist.md)。
 
+## [0.2.2] - 2026-12-13 · 发布门禁文档修复
+
+发布演练（仓库外独立目录 + 隔离用户目录，模拟接收方从零安装并走完客户流程）发现两处会让第一版卡住的**文档阻塞**。本版只修文档与构建器，内核与确认门代码零改动。
+
+### 修复
+
+- **分发包 README 的 CLI 示例与确认门冲突**：示例里 `node flow/advisor.mjs <图纸.dxf> quote` 缺 `--token`，照抄必被 I8 拒绝。改为 `observe`（可选）→ `guide` → 客户复制结构化凭据 → `intake` → `quote` 的正确顺序，写明 `quote`/`compare`/`confirm`/`publish` 四个出口都必须带 `--token`、凭据绑定图纸指纹，并提示用 `@文件` 传凭据更稳妥。
+- **漏掉 MCP 信任步骤**：分发包 README 原本只写「重启 WorkBuddy」，补上连接器管理页对 `smarthome-advisor` 点「信任」的第 ③ 步与漏掉的后果（Skill 能触发但 10 个 MCP 工具不出现，顾问退回 CLI 兜底）。SKILL 模板里原本已有该提示，属 README 与模板口径不一致。
+- 顶层 `README.md` 状态表与「不含可运行的应用代码」警告、`packages/README.md` 的「只有占位」口径同步为第一版现状；`dist/flow/package.json` 版本与 CHANGELOG 对齐为 `0.2.1`。
+- 构建器 `--check` 增加 README 门禁说明断言，防止后续重建把这两处说明回退掉。
+
+### 验证
+
+分发包重建后 `--check` 通过；zip 解压到独立目录、用隔离用户目录复测：接线安装与体检双 ✓、内核自检 13/13、`guide` 指纹一致、无凭据 `quote` 被拒、带凭据 `intake`/`quote` 同源（36 件 / ¥4,589）、MCP 10 工具且 `quote` 仍强制 `token`，均不回退。
+
 ## [0.2.1] - 2026-12-13 · 流程断点修复
 
 对整体产品流程做了一次端到端评审（产品口径 + 代码链路 + 实测），修掉三处会让第一版卡住客户的断点。
