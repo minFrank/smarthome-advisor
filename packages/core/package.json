@@ -1,0 +1,30 @@
+{
+  "name": "@smarthome-advisor/core",
+  "version": "0.1.0",
+  "description": "全屋智能顾问 · 零依赖纯函数内核：CAD(DXF) 房间级解析、规则配单、报价、齐全度诊断、逐房间 3D 灯光设计与漫游页生成。Solution JSON 为唯一真相。",
+  "type": "module",
+  "main": "index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./lib/*": "./lib/*"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "index.mjs",
+    "lib/",
+    "README.md"
+  ],
+  "keywords": [
+    "smarthome",
+    "cad",
+    "dxf",
+    "quotation",
+    "lighting-design"
+  ],
+  "scripts": {
+    "check": "node index.mjs"
+  }
+}

@@ -1,0 +1,58 @@
+# @smarthome-advisor/core
+
+全屋智能顾问的**零依赖纯函数内核**。一张 DXF 户型图 → 房间级解析 → 规则配单 → 报价 / 齐全度诊断 → 逐房间 3D 灯光设计与漫游页 → L1 观察卡。
+
+> 这是整个项目的唯一真相层：CLI、MCP、只读快照、客户页都调用同一份计算结果（I9）。不读 DOM、不读全局状态、不发网络请求。
+
+## 安装
+
+```bash
+npm install @smarthome-advisor/core
+```
+
+或直接把本目录放进项目，用相对路径 import。要求 Node.js ≥ 18。
+
+## 能做什么 / 不能做什么
+
+**能**：DXF 房间级几何（面积 / 类型 / 置信度）· 规则配单 · 区间与确认后报价 · 设备齐全度体检 · 场景联动 · 逐房间 3D 灯光设计页 · 整屋 3D 漫游页 · L1 观察卡客户页。
+
+**不能**：像素级识别图片 / PDF · 出施工图 · 精确定位点位 · 承诺 ±10% 精度 · DWG 转换（见下）。
+
+## 快速上手
+
+```js
+import {
+  parsePlan, estimate, buildSolution, diagnose, quoteExact,
+  buildObservation, renderObservationPage
+} from '@smarthome-advisor/core';
+import fs from 'node:fs';
+
+const plan = parsePlan(fs.readFileSync('plan.dxf', 'utf8'), { file: 'plan.dxf', title: '示例' });
+const demand = { captureMode: 'guided', tier: 'standard', stage: 'rough' };
+
+// ① 客户刚给图纸：先给后问（I8 确认门，此阶段不披露清单/价格/评分）
+const obs = buildObservation(plan, {});
+fs.writeFileSync('观察卡.html', renderObservationPage(obs));
+
+// ② 客户确认方向后：才出方案与报价
+const est = estimate(plan, demand);
+const sol = buildSolution(plan, est, demand, true);
+console.log(quoteExact(sol));   // { listTotal, discount, serviceFee, packageTotal, priceSource:'demo' }
+console.log(diagnose(sol));     // 设备齐全度
+```
+
+跑 `node index.mjs` 看内核自检（7 项）。
+
+## 价目与隐私
+
+- 默认价目是**脱敏示例 `DEMO-*`（16 项）+ 打包系数 0.72 + 服务费 0**，不可对外报价。
+- 可注入销售填报价目表：给 `estimate / buildSolution / quoteRange` 传第三个 `priceContext(table)` 参数（见 `lib/core.mjs` 的 `priceContext`）。采购价是成本机密，**不进客户快照、不进报价明细**。
+- 本包不含任何真实图纸 / 单价 / 客户数据。图纸只在调用方内存里处理，不联网、不上传。
+
+## DWG 转换（GPL 依赖，不在本包）
+
+本包只解析 ASCII DXF。**DWG → DXF 转换依赖 GPL-3.0 的 `@mlightcad/libredwg-web`**，与 Apache-2.0 不兼容，因此作为可选的本机隔离能力留在项目 `private/` 区，不随本包分发。要用 DWG：先在本机把它转成 DXF，再喂给本包。
+
+## 许可
+
+Apache-2.0。内联的 Three.js r128 为 MIT（见 `lib/vendor/three.min.js`，保留原 SPDX 声明）。
