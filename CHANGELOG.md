@@ -64,7 +64,7 @@
 
 - 接线器探测顺序改为 `--flow` > `<repo>/flow`（分发包）> 私有隔离区（开发仓库），去掉写死路径；安装提示统一为「内核目录」。
 - 接收方模拟验证：把 `dist/` 复制到仓库外用隔离 `USERPROFILE` 跑接线器（不污染本机安装），安装后 `--check` 双 ✓、内核 13/13、`observe`/`guide`/`quote`/`design3d` 全通、MCP 10 工具正常、3D 页内联 Three.js 生效。
-- 远端 `main` 已推送至 `d302e6c`；核对本地与远端 ref 一致、`private/` 跟踪数 0。
+- 远端 `main` 与本地 HEAD 一致（快进推送，未使用 force push）；`git ls-tree -r origin/main` 核对 `private/` 跟踪数 0，GPL WASM / `node_modules` / `dist/` 均不在远端。
 
 ### 回归基线
 
