@@ -140,7 +140,7 @@ ${wHtml}
 <h2>从布局上，我的初步感受</h2><div class="life">${lifeHtml}</div>
 <h2>想先问您 ${obs.questions.length} 个问题</h2><ul class="questions">${qHtml}</ul>
 <h2>这个阶段的边界</h2><ul class="boundary">${bHtml}</ul>
-<div class="gate"><b>下一步</b><br>您回答上面几个问题、说一句「按这个方向继续」，我再出设备清单和方案。在那之前不会生成正式方案、不谈价格。</div>
+<div class="gate"><b>下一步</b><br>这一页只帮您看清房子，还不能出方案。顾问会再发一份「引导对话页」，您在里面回答几个关于家里怎么用的问题、点「按这个方向继续」并复制回凭据，顾问才能出设备清单和方案。在那之前不会生成正式方案、不谈价格。</div>
 <div class="foot">观察只来自图纸可读到的事实 · 不预设住户 · 图上没有的不编</div>
 </div></body></html>`;
 }
