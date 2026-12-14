@@ -15,7 +15,7 @@
 | ② 落到智能体 / Skill | 零依赖 ESM 内核 `packages/core/`、Skill 模板、MCP server（10 工具）、CLI 出口 | ✅ 已落地（内核自检 13/13）；可分发骨架由 `scripts/build-dist.mjs` 生成 |
 | ③ WorkBuddy 联动调试 | `scripts/link-workbuddy.mjs` 接线器自动探测内核、渲染 Skill 与 `mcp.json` | ✅ 本机已接并实测；Expert 集成形态未做 |
 
-> ⚠️ **公开区现状**：含可运行的零依赖内核（`packages/core/`）、接线器与 Skill 模板；**不含** flow 入口壳、真实图纸与 GPL 依赖。
+> ⚠️ **公开区现状**：含可运行的零依赖内核（`packages/core/`，含内置 cadkit-wasm DWG 转换器）、接线器与 Skill 模板；**不含** flow 入口壳、真实图纸与任何客户数据。
 > 从 clone 得到可直接运行的完整工具，执行 `node scripts/build-dist.mjs` 生成 `dist/`（不入库），再用 `scripts/link-workbuddy.mjs` 接线。
 > 现有的 8 份 HTML 产物、2 份 PDF 输入资料与全部截图，原样归档在 `private/`（已被 `.gitignore` 排除，**不会出现在 clone 结果里**）。
 > 它们内含**真实报价单的型号、单价与客户资料**，按既定口径不得进入公开仓库。
@@ -98,14 +98,13 @@ smarthome-advisor/
 ## 第一版 Skill 分发
 
 ```bash
-node scripts/build-dist.mjs          # 生成 dist/（纯代码 + 公开内核，无客户数据 / 无 GPL 依赖）
+node scripts/build-dist.mjs          # 生成 dist/（纯代码 + 公开内核，含内置 cadkit-wasm，无客户数据 / 无 GPL 依赖）
 # 把 dist/ 整个目录发给对方，对方执行：
 node scripts/link-workbuddy.mjs      # 自动写好 Skill 与 MCP，路径按本机探测
 node scripts/link-workbuddy.mjs --check
 ```
 
-分发包只支持 DXF；DWG 转换依赖 GPLv3 的 libredwg WASM，由使用者自行评估并安装。
-报价默认 DEMO 示例价，真实采购价由销售填报后注入。
+DXF 与 DWG 均开箱可用：DWG 由内核内置的 cadkit-wasm（MIT/Apache-2.0）在本机转换，无 npm 安装、无 GPL 依赖。报价默认 DEMO 示例价，真实采购价由销售填报后注入。
 
 完整的分区理由、命名约定与迁入规则见 [`docs/00-repository-plan.md`](docs/00-repository-plan.md)。
 

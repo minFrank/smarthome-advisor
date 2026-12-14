@@ -12,6 +12,38 @@
 
 详见 [`docs/01-open-source-checklist.md`](docs/01-open-source-checklist.md)。
 
+## [0.3.0] - 2026-12-14 · DWG 转换内置，摆脱 GPL 依赖
+
+把 DWG → DXF 转换器从 GPL-3.0 的 libredwg 换成 **cadkit-wasm（MIT OR Apache-2.0）**，随内核分发。DXF / DWG 现在都开箱可用，接收方无需自行安装任何依赖或评估 GPL 合规。
+
+### 决策依据（数据实测）
+
+用同一张真实图纸「同曦艺术家园19-111」（AC1032 / R2018）跑三引擎对比，同一套内核解析：
+
+| 引擎 | 许可证 / 体积 | 房间 | 面积 | 完整业务链路 |
+|---|---|---|---|---|
+| libredwg（原基线） | GPL-3.0 / 9.8 MB | 12 | 125.34 m² | 基准 |
+| **cadkit-wasm** | MIT/Apache-2.0 / 2.9 MB | 12 | 125.36 m² | 逐项一致（43 规则行 / 齐全度 7.67 / 成交价 ¥3,958 / 12 房 6 场景） |
+| nasjidwg | MIT / 3.0 MB | 0 | — | DXF 版本头写错，解析失败，不可用 |
+
+cadkit 转换耗时 491ms（libredwg 753ms），更快且许可证与本项目同源。
+
+### 变更
+
+- `packages/core/lib/dwg2dxf.mjs`（新）：内置 cadkit-wasm 转换，保持 `dwgAvailable/dwgVersion/dwgToDxf` 签名；从模块自身路径定位 wasm，任意 cwd 可用。`private/demo-flow/lib/dwg2dxf.mjs` 改为薄转发，单一真相在公开内核。
+- `packages/core/lib/vendor/cadkit/`：随包内置 `node/`（glue 3 文件）+ `web/cadkit_wasm_bg.wasm`（2.68 MB）+ NOTICE；`node/` 与 `web/` 必须保持兄弟目录（glue 用 `__dirname/../web/` 定位）。
+- 全仓口径统一：core/README、SKILL 模板、顶层 README、SKILL 故障处理、MCP `health`、构建器 README 模板，全部从「自装 GPL / 只支持 DXF」改为「内置 cadkit / DXF+DWG 开箱」。
+- 构建器：`build-dist.mjs` 放行 `.wasm` 二进制（仅校验体积）、`--check` 增 cadkit 齐全断言；技能包构建器同步放行 `.wasm` 并删掉 GPL 自装提示改写。
+- **破坏性变更**：旧版本里依赖 `.tools/node_modules/@mlightcad/libredwg-web` 的本地链路不再使用；`readError`（libredwg 告警码）字段保留为 0，实际告警改用 `warningCount`。CLI 用法不变。
+
+### 验证
+
+内核自检 13/13；真实 R2018 图纸经内置 cadkit 转换后 A+ 路线 12 房间 / 125.36 m² / C1–C15 全通过，与 GPL 基线零回归；两个分发包从任意 cwd 开箱转换成功。
+
+### 已知边界
+
+仅验证一张 R2018 图纸；其它 DWG 版本、以及天正 / 浩辰 / CAXA 的自定义代理对象可能解析不完整，需人工看图复核。wasm 使两个包体积从约 274 KB 增至约 3 MB。
+
 ## [0.2.2] - 2026-12-13 · 发布门禁文档修复
 
 发布演练（仓库外独立目录 + 隔离用户目录，模拟接收方从零安装并走完客户流程）发现两处会让第一版卡住的**文档阻塞**。本版只修文档与构建器，内核与确认门代码零改动。

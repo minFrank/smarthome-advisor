@@ -14,9 +14,9 @@ npm install @smarthome-advisor/core
 
 ## 能做什么 / 不能做什么
 
-**能**：DXF 房间级几何（面积 / 类型 / 置信度）· 规则配单 · 区间与确认后报价 · 设备齐全度体检 · 场景联动 · 逐房间 3D 灯光设计页 · 整屋 3D 漫游页 · L1 观察卡客户页 · 客户自助引导对话页（确认门凭据）。
+**能**：DXF 房间级几何（面积 / 类型 / 置信度）· DWG 本机转换（内置 cadkit-wasm）· 规则配单 · 区间与确认后报价 · 设备齐全度体检 · 场景联动 · 逐房间 3D 灯光设计页 · 整屋 3D 漫游页 · L1 观察卡客户页 · 客户自助引导对话页（确认门凭据）。
 
-**不能**：像素级识别图片 / PDF · 出施工图 · 精确定位点位 · 承诺 ±10% 精度 · DWG 转换（见下）。
+**不能**：像素级识别图片 / PDF · 出施工图 · 精确定位点位 · 承诺 ±10% 精度。
 
 ## 快速上手
 
@@ -57,10 +57,17 @@ console.log(diagnose(sol));     // 设备齐全度
 - 可注入销售填报价目表：给 `estimate / buildSolution / quoteRange` 传第三个 `priceContext(table)` 参数（见 `lib/core.mjs` 的 `priceContext`）。采购价是成本机密，**不进客户快照、不进报价明细**。
 - 本包不含任何真实图纸 / 单价 / 客户数据。图纸只在调用方内存里处理，不联网、不上传。
 
-## DWG 转换（GPL 依赖，不在本包）
+## DWG 转换（内置 cadkit-wasm）
 
-本包只解析 ASCII DXF。**DWG → DXF 转换依赖 GPL-3.0 的 `@mlightcad/libredwg-web`**，与 Apache-2.0 不兼容，因此作为可选的本机隔离能力留在项目 `private/` 区，不随本包分发。要用 DWG：先在本机把它转成 DXF，再喂给本包。
+```js
+import { dwgAvailable, dwgVersion, dwgToDxf } from '@smarthome-advisor/core';
+// dwgAvailable() → true（随包自带 lib/vendor/cadkit/）
+const r = await dwgToDxf('plan.dwg', 'plan.dxf'); // 本机转换，不联网
+// r = { ok, bytes, warningCount, version, note }
+```
+
+DWG → DXF 由随包内置的 **cadkit-wasm** 在本机完成（2.7 MB WASM，`node/` 与 `web/` 保持兄弟目录）。零 npm 依赖、不联网、不上传图纸；转换出的 DXF 再交给 `parsePlan` 解析。真实 R2018 图纸实测：12 房间 / 125.36 m²，与 GPL 基线逐项一致。若仅需 DXF，该 WASM 不会被加载。
 
 ## 许可
 
-Apache-2.0。内联的 Three.js r128 为 MIT（见 `lib/vendor/three.min.js`，保留原 SPDX 声明）。
+Apache-2.0。内联的 Three.js r128 为 MIT（`lib/vendor/three.min.js`）；DWG 转换库 cadkit-wasm 为 **MIT OR Apache-2.0** 双许可（`lib/vendor/cadkit/`，保留 NOTICE）。

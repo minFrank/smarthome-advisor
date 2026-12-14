@@ -4,6 +4,7 @@
  * 全部能力（I1–I9 共用同一 Solution）：
  *   parse-dxf:  parsePlan / readEntities / decodeDxf
  *   parse-real: parseRealPlan（A+ 多图分区 + 墙线栅格）
+ *   dwg2dxf:    dwgAvailable / dwgVersion / dwgToDxf（内置 cadkit-wasm，MIT OR Apache-2.0）
  *   core:       estimate / buildSolution / diagnose / quoteRange / quoteExact /
  *               suggestFixes / applyFixes / exportQuote / simulateScene / publishSnapshot
  *   设计 3D:    extractDesign / buildDesign / renderFloorplanSVG / renderDesignPage
@@ -12,12 +13,13 @@
  *   自助引导:    buildGuide / collectDemand / describeDemand / makeIntakeToken /
  *               validateIntakeToken / planFingerprint / renderGuidePage
  *
- * 隐私：本包不含真实图纸 / 单价 / 客户数据；DWG 转换（GPL）不在本包内，
- *       DXF 解析与全部业务规则为零依赖 JS。
+ * 隐私：本包不含真实图纸 / 单价 / 客户数据；DXF 解析与全部业务规则为零依赖 JS，
+ *       DWG 转换由随包内置的 cadkit-wasm 在本机完成（MIT OR Apache-2.0，不联网）。
  */
 export * from './lib/core.mjs';
 export * from './lib/parse-dxf.mjs';
 export * from './lib/parse-real.mjs';
+export * from './lib/dwg2dxf.mjs';
 export * from './lib/design-3d.mjs';
 export * from './lib/design-3d-webgl.mjs';
 export * from './lib/observation.mjs';

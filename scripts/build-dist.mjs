@@ -2,10 +2,10 @@
 /**
  * 干净分发骨架构建器 —— 从开发仓库抽取「可发给别人」的最小可运行集合。
  *
- * 为什么需要：开发仓库里内核在 private/demo-flow（含真实图纸缓存、销售 PDF、
- * GPL WASM 转换器），不能整包外发；公开仓库又不带内核入口，clone 后接不上。
- * 本脚本抽取纯代码入口 + 公开内核 + 接线器，生成自包含 dist/：
- * 对方拿到即可用 DXF 走完整流程，无需接触任何客户资料或 GPL 依赖。
+ * 为什么需要：开发仓库里私有演示数据在 private/demo-flow（真实图纸缓存、销售 PDF），
+ * 不能整包外发；公开仓库又不带内核入口，clone 后接不上。
+ * 本脚本抽取纯代码入口 + 公开内核（含内置 cadkit-wasm，MIT/Apache-2.0）+ 接线器，
+ * 生成自包含 dist/：对方拿到即可用 DXF / DWG 走完整流程，无需任何客户资料或 npm 安装。
  *
  * 零依赖，只用 node 内置模块。
  *
@@ -16,8 +16,9 @@
  *
  * 安全约束（构建时强制校验，命中即失败）：
  *   - 输出里不得出现客户图纸名、客户小区名、真实成交价
- *   - 输出里不得出现 GPL 包本体（node_modules / WASM）
+ *   - 输出里不得出现任何 node_modules 目录（cadkit 以 lib/vendor/cadkit 形态随内核分发，非 npm 安装）
  *   - 输出里不得出现 private/ 路径引用（提示语改为通用的「内核目录」）
+ *   - 二进制 wasm 不做文本扫描（只校验文件存在与体积）
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,9 +46,11 @@ const DATA_BANNED = [
   ['¥12', ',573'].join('')
 ];
 // 代码里的本机耦合：路径写死就不叫可迁移分发包。
-// 注意：GPL 包名（@mlightcad / libredwg）出现在「请自行安装」的提示里是合规说明，
-// 不等于随包分发 GPL 代码；真正禁止的是 node_modules / WASM 实体，下面 scan 单独查。
+// 注意：cadkit 以 lib/vendor/cadkit 形态随内核分发（MIT/Apache-2.0），不是 npm 安装的 node_modules；
+// 扫描禁止的是任何 node_modules 目录实体，cadkit vendor 走白名单放行。
 const CODE_BANNED = ['private/demo-flow', 'private\\demo-flow', 'D:/work/smarthome-advisor', 'C:/Users/Frank'];
+// 允许的二进制资源（随包分发，仅校验存在与体积，不做文本扫描）。
+const BINARY_OK = new Set(['.wasm']);
 
 function copyDir(from, to) {
   fs.mkdirSync(to, { recursive: true });
@@ -71,6 +74,10 @@ function scan(dir) {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) { if (e.name === 'node_modules') hits.push(p + '  [node_modules]'); else walk(p); continue; }
+      if (BINARY_OK.has(path.extname(e.name).toLowerCase())) {
+        if (fs.statSync(p).size < 1024) hits.push(p + '  [二进制资源异常过小]');
+        continue;
+      }
       const text = fs.readFileSync(p, 'utf8');
       for (const k of DATA_BANNED) if (text.includes(k)) hits.push(p + '  [客户数据:' + k + ']');
       if (/\.(mjs|js|json)$/i.test(e.name)) {
@@ -109,16 +116,7 @@ function build() {
     rewrite(p, [["'../../../packages/core/", "'../../packages/core/"],
                 ['"../../../packages/core/', '"../../packages/core/']]);
   }
-  // 提示语去本机路径
-  rewrite(path.join(OUT, 'flow', 'mcp-server.mjs'), [
-    ['未安装 · 在 private/demo-flow/.tools 执行 npm i', '未安装 · 在内核目录/.tools 执行 npm i'],
-  ]);
-  rewrite(path.join(OUT, 'flow', 'lib', 'dwg2dxf.mjs'), [
-    ['在 private/demo-flow/.tools 下执行 npm install @mlightcad/libredwg-web',
-     '在内核目录/.tools 下自行安装 GPLv3 的 libredwg WASM（本分发包不含该依赖）'],
-    ['依赖：private/demo-flow/.tools/node_modules/@mlightcad/libredwg-web（npm 包，GPLv3，仅隔离区使用）',
-     '依赖：可选的本机 libredwg WASM（GPLv3，需用户自行安装；本分发包不含）。不安装时 DXF 路径完全可用。'],
-  ]);
+  // 提示语去本机路径（DWG 已内置 cadkit，不再有 .tools/npm i 自装提示待改写）
 
   // 3. 接线器 + Skill 模板
   fs.mkdirSync(path.join(OUT, 'scripts'), { recursive: true });
@@ -133,10 +131,10 @@ function build() {
   // 6. 精简 package.json：去掉 GPL 可选依赖，避免对方 npm i 时误装
   fs.writeFileSync(path.join(OUT, 'flow', 'package.json'), JSON.stringify({
     name: 'smarthome-advisor-dist-flow',
-    version: '0.2.1',
+    version: '0.3.0',
     private: true,
     type: 'module',
-    description: '干净入口壳：只依赖同包的公开内核，处理 DXF 全流程。DWG 转换需用户自行安装可选 GPL 依赖。',
+    description: '干净入口壳：只依赖同包的公开内核，处理 DXF 全流程；DWG 由内核内置的 cadkit-wasm 本机转换，零 npm 依赖。',
     license: 'Apache-2.0',
     engines: { node: '>=18' },
     scripts: {
@@ -150,7 +148,7 @@ function build() {
   // 7. 分发包 README
   fs.writeFileSync(path.join(OUT, 'README.md'), `# 全屋智能顾问 · 第一版分发包
 
-> 版本 \`0.2.1\`（与仓库 CHANGELOG 一致）。发布演练与回归基线见仓库 CHANGELOG [0.2.1]。
+> 版本 \`0.3.0\`（与仓库 CHANGELOG 一致）。DWG 内置 cadkit 转换器的实测与回归见 CHANGELOG [0.3.0]。
 
 一套能在本机跑的「CAD 户型图 → 需求引导 → 方案 → 3D → 报价」工具，以 WorkBuddy Skill / MCP 形式接入。
 图纸只在本机处理，不联网、不上传、不进版本库。
@@ -184,8 +182,9 @@ node flow/advisor.mjs <你的图纸.dxf> quote  --token=@token.json  # 出方案
 ## 能做什么
 
 - **DXF**：完整支持，零依赖、纯本机。
-- **DWG**：需你自行安装 GPLv3 的 libredwg WASM（放在 \`flow/.tools\`）。本包**不含**该依赖，
-  也不含任何客户图纸、销售价目表或真实报价数据。未安装时 DXF 流程不受影响。
+- **DWG**：开箱可用——由内核内置的 cadkit-wasm（MIT/Apache-2.0，约 2.7 MB）在本机转换，
+  不联网、无需安装任何依赖。本包不含任何客户图纸、销售价目表或真实报价数据。
+  已在真实 R2018 图纸上验证零回归；其它 DWG 版本或含自定义代理对象的图纸需人工复核。
 - 客户可自己走完引导对话页并产出确认凭据；顾问用 \`intake\` 接住，不重复问第二遍。
 - 报价默认是 **DEMO 示例价**，不可对外承诺。真实采购价由销售填报后注入。
 
@@ -193,16 +192,16 @@ node flow/advisor.mjs <你的图纸.dxf> quote  --token=@token.json  # 出方案
 
 | 路径 | 说明 |
 |---|---|
-| \`packages/core/\` | 零依赖纯函数内核（Apache-2.0），唯一计算真相 |
+| \`packages/core/\` | 零依赖纯函数内核（Apache-2.0），含内置 cadkit-wasm，唯一计算真相 |
 | \`flow/\` | 纯代码入口壳：advisor CLI + MCP server + 薄转发 |
 | \`scripts/\` | WorkBuddy 接线器 + Skill 模板，路径自动探测 |
 | \`examples/\` | 最小可运行示例 |
-| \`LICENSE\` | Apache-2.0（不含 GPL 依赖） |
+| \`LICENSE\` | Apache-2.0 |
 
 ## 隐私与许可证
 
 - 图纸只在本机内存处理；不联网、不上传、不复制副本。
-- 内核与入口为 Apache-2.0；DWG 转换依赖 GPLv3，属**可选本机能力**，由使用者自行安装并自行评估合规。
+- 内核与入口为 Apache-2.0；内置 DWG 转换库 cadkit-wasm 为 MIT OR Apache-2.0，随包分发（NOTICE 见 \`packages/core/lib/vendor/cadkit/NOTICE\`），无 GPL 依赖、无需自行安装。
 - 报价在客户确认门前不输出清单/价格/评分（I8），确认后各出口同源（I9）。
 `);
 
@@ -215,7 +214,7 @@ node flow/advisor.mjs <你的图纸.dxf> quote  --token=@token.json  # 出方案
   } };
   walk(OUT);
   console.log(`✓ 分发骨架已生成：${OUT}`);
-  console.log(`  ${count} 个文件 / ${(bytes / 1024).toFixed(0)} KB · 敏感扫描零命中 · 无 GPL 依赖`);
+  console.log(`  ${count} 个文件 / ${(bytes / 1024).toFixed(0)} KB · 敏感扫描零命中 · 无 GPL 依赖 · DWG 内置 cadkit 开箱可用`);
   console.log('\n下一步：cd 到该目录，执行 node scripts/link-workbuddy.mjs');
 }
 
@@ -225,18 +224,25 @@ function check() {
     'packages/core/index.mjs', 'flow/advisor.mjs', 'flow/mcp-server.mjs',
     'flow/lib/core.mjs', 'flow/sample-plan.dxf',
     'scripts/link-workbuddy.mjs', 'scripts/smarthome-advisor.SKILL.template.md',
-    'README.md', 'LICENSE'
+    'README.md', 'LICENSE',
+    // DWG 内置 cadkit：node glue + wasm 实体必须都在（node/ 与 web/ 兄弟目录）
+    'packages/core/lib/vendor/cadkit/node/cadkit_wasm.mjs',
+    'packages/core/lib/vendor/cadkit/node/cadkit_wasm.js',
+    'packages/core/lib/vendor/cadkit/web/cadkit_wasm_bg.wasm',
+    'packages/core/lib/vendor/cadkit/NOTICE'
   ];
   const miss = need.filter((f) => !fs.existsSync(path.join(OUT, f)));
   if (miss.length) fail('分发包缺文件：' + miss.join(', '));
+  const wasmSize = fs.statSync(path.join(OUT, 'packages/core/lib/vendor/cadkit/web/cadkit_wasm_bg.wasm')).size;
+  if (wasmSize < 2_000_000) fail('cadkit wasm 体积异常：' + wasmSize);
   const hits = scan(OUT);
   if (hits.length) fail('分发包里发现禁用内容：\n  ' + hits.join('\n  '));
   // 发布门禁说明不能随重建回退：缺了这两处，接收方照 README 走就会撞上确认门 / 连不上 MCP。
   const rm = fs.readFileSync(path.join(OUT, 'README.md'), 'utf8');
-  for (const k of ['信任', '--token=', 'link-workbuddy.mjs --check']) {
+  for (const k of ['信任', '--token=', 'link-workbuddy.mjs --check', 'DWG', 'cadkit']) {
     if (!rm.includes(k)) fail(`分发包 README 缺少发布门禁说明：${k}`);
   }
-  console.log(`✓ 分发包校验通过：${OUT}（结构完整、敏感扫描零命中、发布门禁说明齐全）`);
+  console.log(`✓ 分发包校验通过：${OUT}（结构完整、敏感扫描零命中、DWG 内置库齐全、发布门禁说明齐全）`);
 }
 
 if (CHECK) check(); else build();
